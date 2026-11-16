@@ -43,7 +43,8 @@
 (def ^:private github-schema
   [:map
    [:owner {:optional true} [:maybe :string]]
-   [:token {:optional true} [:maybe :string]]])
+   [:token {:optional true} [:maybe :string]]
+   [:no-metrics? {:optional true} [:maybe :boolean]]])
 
 (def ^:private org-reader-schema
   [:map

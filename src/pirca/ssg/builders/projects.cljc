@@ -124,9 +124,12 @@
     :owner - GitHub owner
     :token - GitHub token; when present, the mirroring runs
     :fullname, :domain - used to update the account profile
-    :cache-dir - bare mirror directory"
+    :cache-dir - bare mirror directory
+    :no-metrics? - when true, tear down each repo's social features (issues,
+                   pull requests, wiki, projects) and erase its stars/watchers,
+                   and remove the account's current followers"
   [opts posts-dir projects]
-  (let [{:keys [owner token fullname domain cache-dir]} opts]
+  (let [{:keys [owner token fullname domain cache-dir no-metrics?]} opts]
     (when token
       (github/setup-git-auth!)
       (github/update-profile! fullname domain)
@@ -140,11 +143,14 @@
                                  repo-name
                                  synopsis
                                  github-actions?
-                                 github-topics)
+                                 github-topics
+                                 no-metrics?)
             (github/push-branch! git-dir owner repo-name)
             (catch #?(:clj Exception :cljs js/Error) e
               (println "Warning: failed to mirror" slug
-                       "-"                          (.getMessage e)))))))))
+                       "-"                          (.getMessage e))))))
+      (when no-metrics?
+        (github/remove-followers!)))))
 
 (defmethod ig/init-key ::repos
   [_ {:keys [config]}]

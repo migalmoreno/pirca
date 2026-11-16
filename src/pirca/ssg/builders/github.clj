@@ -34,16 +34,7 @@
   (process/shell "gh" "repo" "create" (str owner "/" repo-name) "--public"))
 
 (defn- sync-settings!
-  [owner repo-name synopsis actions?]
-  (process/shell "gh"
-                 "repo"
-                 "edit"
-                 (str owner "/" repo-name)
-                 "--description"
-                 synopsis
-                 "--enable-issues=false"
-                 "--enable-wiki=false"
-                 "--enable-projects=false")
+  [owner repo-name synopsis actions? no-metrics?]
   (process/shell "gh"
                  "api"
                  "--method"
@@ -51,13 +42,25 @@
                  (str "repos/" owner "/" repo-name "/actions/permissions")
                  "-F"
                  (str "enabled=" (boolean actions?)))
-  (process/shell "gh"
-                 "api"
-                 "--method"
-                 "PATCH"
-                 (str "repos/" owner "/" repo-name)
-                 "-F"
-                 "has_pull_requests=false"))
+  (apply process/shell
+         "gh"
+         "repo"
+         "edit"
+         (str owner "/" repo-name)
+         "--description"
+         synopsis
+         (cond-> []
+           no-metrics? (conj "--enable-issues=false"
+                             "--enable-wiki=false"
+                             "--enable-projects=false")))
+  (when no-metrics?
+    (process/shell "gh"
+                   "api"
+                   "--method"
+                   "PATCH"
+                   (str "repos/" owner "/" repo-name)
+                   "-F"
+                   "has_pull_requests=false")))
 
 (defn- current-topics
   [owner repo-name]
@@ -82,6 +85,16 @@
       (process/shell "gh" "repo" "edit" (str owner "/" repo-name)
                      "--remove-topic" (str/join "," to-remove)))))
 
+(defn wipe-stars!
+  [owner repo-name]
+  (println "Wiping stars and watchers for" repo-name)
+  (process/shell "gh" "repo" "edit" (str owner "/" repo-name)
+                 "--visibility" "private"
+                 "--accept-visibility-change-consequences")
+  (process/shell "gh" "repo" "edit" (str owner "/" repo-name)
+                 "--visibility" "public"
+                 "--accept-visibility-change-consequences"))
+
 (defn ensure-repo!
   "Create owner/repo-name on GitHub if it doesn't exist, then bring its
   description, issues, wiki, projects, and Actions settings in sync.
@@ -89,12 +102,32 @@
   GitHub topics are reconciled with github-topics (added/removed via a diff
   against the repo's current topics), since gh only exposes additive and
   subtractive topic edits, not a replace-all. A missing github-topics clears
-  all topics, mirroring config as the source of truth."
-  [owner repo-name synopsis actions? github-topics]
+  all topics, mirroring config as the source of truth.
+
+  When no-metrics? is true, the repo's social features are torn down: issues,
+  pull requests, wiki, and projects are disabled, and its stars and watchers are
+  erased (see wipe-stars!)."
+  [owner repo-name synopsis actions? github-topics no-metrics?]
   (when-not (repo-exists? owner repo-name)
     (create-repo! owner repo-name))
-  (sync-settings! owner repo-name synopsis actions?)
+  (sync-settings! owner repo-name synopsis actions? no-metrics?)
+  (when no-metrics?
+    (wipe-stars! owner repo-name))
   (sync-topics! owner repo-name (or github-topics [])))
+
+(defn remove-followers!
+  []
+  (doseq [follower (->> (process/capture "gh" "api" "--paginate"
+                                         "user/followers"
+                                         "--jq" ".[].login")
+                        :out
+                        str/split-lines
+                        (remove str/blank?))]
+    (println "Removing follower" follower)
+    (process/shell "gh" "api" "--method" "PUT"
+                   (str "user/blocks/" follower))
+    (process/shell "gh" "api" "--method" "DELETE"
+                   (str "user/blocks/" follower))))
 
 (defn- list-repos
   [owner]
