@@ -34,11 +34,21 @@
   [:map
    [:dir {:optional true} [:string {:default "assets"}]]])
 
+(def ^:private pack-schema
+  [:map
+   [:file           {:optional true} [:string {:default "content.pack"}]]
+   [:blog-prefix    {:optional true} [:string {:default "/blog"}]]
+   [:project-prefix {:optional true} [:string {:default "/projects"}]]])
+
 (def ^:private frontend-schema
   [:map
    [:build-id {:optional true} :keyword]
    [:output-path {:optional true} :string]
-   [:build-dir {:optional true} :string]])
+   [:build-dir {:optional true} :string]
+   [:routes {:optional true} [:vector :any]]
+   [:layout {:optional true} :symbol]
+   [:styles {:optional true} [:vector :string]]
+   [:shell {:optional true} [:string {:default "index.html"}]]])
 
 (def ^:private github-schema
   [:map
@@ -61,6 +71,7 @@
            [:domain {:optional true} [:maybe :string]]
            [:fullname {:optional true} [:maybe :string]]
            [:email {:optional true} [:maybe :string]]]]
+   [:mode {:optional true} [:enum {:default :static} :static :spa]]
    [:posts-dir {:optional true} [:string {:default "posts"}]]
    [:output-dir {:optional true} [:string {:default "site"}]]
    [:projects {:optional true} [:vector {:default []} :map]]
@@ -74,6 +85,7 @@
      [:atom     {:optional true} atom-schema]
      [:repo     {:optional true} repo-schema]
      [:assets   {:optional true} assets-schema]
+     [:pack     {:optional true} pack-schema]
      [:frontend {:optional true} frontend-schema]
      [:github   {:optional true} github-schema]]]])
 
@@ -95,6 +107,10 @@
 (defmethod aero/reader 'ig/ref
   [_ _ value]
   (ig/ref value))
+
+(defmethod aero/reader 'pirca/view
+  [_ _ value]
+  value)
 
 (defn read-file
   "Read a config file from a filesystem path (JVM) or EDN string (CLJS)."
@@ -126,3 +142,8 @@
   [config section k]
   (let [v (get-in config [section k])]
     (if (map? v) v {})))
+
+(defn spa?
+  "True when the site is configured for full SPA mode."
+  [config]
+  (= :spa (:mode config)))

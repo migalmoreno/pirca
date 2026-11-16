@@ -9,6 +9,8 @@
    [pirca.ssg.builders.projects]
    [pirca.ssg.builders.atom]
    [pirca.ssg.builders.repo]
+   [pirca.ssg.builders.pack]
+   [pirca.ssg.builders.shell]
    [pirca.ssg.builders.assets]))
 
 (defmethod ig/init-key ::output
@@ -34,7 +36,13 @@
    :pirca.ssg.builders.repo/builder         {:config (ig/ref :pirca.ssg.config/config)
                                              :output (ig/ref ::output)}
    :pirca.ssg.builders.assets/builder       {:config (ig/ref :pirca.ssg.config/config)
-                                             :output (ig/ref ::output)}})
+                                             :output (ig/ref ::output)}
+   :pirca.ssg.builders.pack/builder         {:config (ig/ref :pirca.ssg.config/config)
+                                             :output (ig/ref ::output)
+                                             :posts  (ig/ref :pirca.ssg.reader/posts)}
+   :pirca.ssg.builders.shell/builder        {:config (ig/ref :pirca.ssg.config/config)
+                                             :output (ig/ref ::output)
+                                             :pack   (ig/ref :pirca.ssg.builders.pack/builder)}})
 
 (defn config
   "The merged system map: pirca defaults overlaid with the :system section of
