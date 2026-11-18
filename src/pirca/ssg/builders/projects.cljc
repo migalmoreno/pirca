@@ -155,9 +155,11 @@
 (defmethod ig/init-key ::repos
   [_ {:keys [config]}]
   (when (config/enabled? config :builders :repo)
-    (prepare-repos! (config/opts config :builders :repo)
-                    (get config :posts-dir "posts")
-                    (get config :projects [])))
+    (let [opts (config/opts config :builders :repo)]
+      (when-not (false? (:prepare? opts))
+        (prepare-repos! opts
+                        (get config :posts-dir "posts")
+                        (get config :projects [])))))
   nil)
 
 (defmethod ig/init-key ::github

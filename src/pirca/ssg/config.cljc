@@ -28,7 +28,9 @@
    [:forgejo-token {:optional true} [:maybe :string]]
    [:username {:optional true} [:maybe :string]]
    [:cache-dir {:optional true} [:string {:default ".git-cache"}]]
-   [:prefix {:optional true} [:string {:default "/projects"}]]])
+   [:prefix {:optional true} [:string {:default "/projects"}]]
+   [:prepare? {:optional true} [:boolean {:default true}]]
+   [:offline? {:optional true} [:boolean {:default false}]]])
 
 (def ^:private assets-schema
   [:map

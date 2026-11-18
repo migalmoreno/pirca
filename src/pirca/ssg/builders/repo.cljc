@@ -109,9 +109,11 @@
     :prefix         - URL prefix (default \"/projects\")
     :cache-dir      - bare repo cache directory (default \".git-cache\")
     :forge-base-url - base URL for cloning (e.g. \"ssh://forgejo@host/org/\")
-    :projects       - seq of project maps (each with :repo-name)"
+    :projects       - seq of project maps (each with :repo-name)
+    :offline?       - when true, serve the bare repos as-is from :cache-dir
+                      without mirroring or repacking (no network)"
   [&
-   {:keys [prefix cache-dir forge-base-url projects]
+   {:keys [prefix cache-dir forge-base-url projects offline?]
     :or   {prefix    "/projects"
            cache-dir ".git-cache"}}]
   (fn [_site _posts]
@@ -119,12 +121,12 @@
               (let [slug    (post/->slug repo-name)
                     git-dir (str cache-dir "/" slug ".git")]
                 (try
-                  (when forge-base-url
-                    (ensure-mirror! (str forge-base-url repo-name) git-dir))
-                  (process/shell "git"
-                                 "-C"     git-dir
-                                 "repack" "-a"
-                                 "-d"     "--max-pack-size=20m")
+                  (when (and forge-base-url (not offline?))
+                    (ensure-mirror! (str forge-base-url repo-name) git-dir)
+                    (process/shell "git"
+                                   "-C"     git-dir
+                                   "repack" "-a"
+                                   "-d"     "--max-pack-size=20m"))
                   (write-info-refs! git-dir)
                   (write-info-packs! git-dir)
                   [{:path       (str (subs prefix 1) "/" slug ".git")
@@ -170,14 +172,15 @@
 (defmethod ig/init-key ::builder
   [_ {:keys [config output]}]
   (when (config/enabled? config :builders :repo)
-    (let [{:keys [forge-base-url cache-dir prefix]
+    (let [{:keys [forge-base-url cache-dir prefix offline?]
            :or   {cache-dir ".git-cache"}} (config/opts config :builders :repo)
           builders (cond-> [(prism-css)]
-                     forge-base-url
+                     (or forge-base-url offline?)
                      (conj (repo-dumb-http
                             :prefix         (or prefix "/projects")
                             :cache-dir      cache-dir
                             :forge-base-url forge-base-url
+                            :offline?       offline?
                             :projects       (:projects config))))]
       (core/write-artifacts! output (map #(% nil nil) builders))
       nil)))
