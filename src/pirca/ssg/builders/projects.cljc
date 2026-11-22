@@ -103,13 +103,14 @@
             (publish/sync-public! git-dir repo-url))
           (let [sha (head-sha git-dir)
                 old (when (fs/exists? marker) (str/trim (fs/slurp marker)))]
-            (if (and (= sha old) (fs/exists? src-dir))
-              nil
-              (do
-                (println "Preparing project" slug "...")
-                (extract-archive! git-dir src-dir)
-                (write-org-file! posts-dir src-dir slug project)
-                (fs/spit marker sha))))
+            (when-not (and (= sha old) (fs/exists? src-dir))
+              (println "Preparing project" slug "...")
+              (extract-archive! git-dir src-dir)
+              (fs/spit marker sha))
+            ;; Always (re)write the org post: it is cheap and idempotent, and
+            ;; the source cache surviving across runs must not prevent the
+            ;; post from being regenerated when posts-dir was cleared.
+            (write-org-file! posts-dir src-dir slug project))
           (catch #?(:clj Exception :cljs js/Error) e
             (println "Warning: failed to prepare" slug
                      "-"                          (.getMessage e))))))
